@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GK Quiz - 100 Levels</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: Arial, sans-serif;
+    background: #eef2ff;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+    padding: 16px;
+  }
+  .card {
+    background: #fff;
+    width: 100%;
+    max-width: 480px;
+    border-radius: 16px;
+    padding: 24px;
+    box-shadow: 0 6px 20px rgba(0,0,0,0.1);
+    text-align: center;
+  }
+  h1 { font-size: 22px; margin: 0 0 8px; color: #3730a3; }
+  .meta { color: #555; font-size: 14px; margin: 6px 0; }
+  .tier { display: inline-block; padding: 4px 12px; border-radius: 999px; font-size: 13px; font-weight: bold; color: #fff; margin-bottom: 8px; }
+  .bar { height: 10px; background: #e5e7eb; border-radius: 999px; overflow: hidden; margin: 8px 0 14px; }
+  .bar-fill { height: 100%; background: linear-gradient(90deg, #4f46e5, #f59e0b); width: 0%; transition: width 0.3s; }
+  .question { font-size: 18px; font-weight: bold; margin: 10px 0 16px; color: #111; }
+  .option {
+    display: block; width: 100%; padding: 12px; margin: 8px 0;
+    font-size: 16px; border: 2px solid #c7d2fe; border-radius: 10px;
+    background: #fff; cursor: pointer;
+  }
+  .option:hover:not(:disabled) { background: #e0e7ff; }
+  .option.correct { background: #bbf7d0; border-color: #16a34a; }
+  .option.wrong { background: #fecaca; border-color: #dc2626; }
+  .option:disabled { cursor: default; }
+  .btn {
+    margin: 6px 4px; padding: 12px 20px; font-size: 15px;
+    border: none; border-radius: 10px; background: #4f46e5; color: #fff; cursor: pointer;
+  }
+  .btn:disabled { opacity: 0.4; cursor: default; }
+  .hidden { display: none !important; }
+  .msg { min-height: 20px; color: #b45309; font-size: 14px; margin-top: 8px; }
+  .big { font-size: 40px; font-weight: bold; color: #4f46e5; margin: 12px 0; }
+  ul.feat { text-align: left; color: #333; font-size: 15px; line-height: 1.7; }
+</style>
+</head>
+<body>
+
+<!-- Welcome screen -->
+<div class="card" id="startScreen">
+  <svg width="120" height="120" viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg" style="margin:8px auto;display:block;">
+    <defs>
+      <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#4f46e5"/>
+        <stop offset="100%" stop-color="#f59e0b"/>
+      </linearGradient>
+    </defs>
+    <circle cx="60" cy="60" r="56" fill="url(#g)"/>
+    <text x="60" y="58" text-anchor="middle" font-family="Arial, sans-serif" font-size="40" font-weight="bold" fill="#fff">GK</text>
+    <text x="60" y="88" text-anchor="middle" font-family="Arial, sans-serif" font-size="14" fill="#fff">QUIZ</text>
+  </svg>
+  <h1>GK Quiz - 100 Levels</h1>
+  <p class="meta">Level 1 se 100 tak chadho, gyaan badhao aur coins kamao!</p>
+  <ul class="feat">
+    <li>100 levels, 4 tiers: Easy, Medium, Hard, Expert</li>
+    <li>Sahi jawab par 10 coins</li>
+    <li>3 sahi jawab lagatar = 5 bonus coins</li>
+    <li>Hint (20 coins) se ek galat option hatao</li>
+    <li>Galat jawab par dobara try kar sakte ho</li>
+  </ul>
+  <button class="btn" id="startBtn">Shuru karein</button>
+</div>
+
+<!-- Quiz screen -->
+<div class="card hidden" id="quizScreen">
+  <h1>GK Quiz</h1>
+  <div class="meta">Level <span id="levelNum">1</span> / 100 &nbsp;|&nbsp; 🪙 Coins: <span id="coins">0</span></div>
+  <div class="bar"><div class="bar-fill" id="barFill"></div></div>
+  <span class="tier" id="tier">Easy</span>
+  <div class="question" id="question"></div>
+  <div id="options"></div>
+  <div>
+    <button class="btn" id="hintBtn" style="background:#f59e0b;">Hint (20 coins)</button>
+    <button class="btn hidden" id="nextBtn">Agla level</button>
+  </div>
+  <div class="msg" id="msg"></div>
+</div>
+
+<!-- Finish screen -->
+<div class="card hidden" id="endScreen">
+  <h1>Badhai ho! 🎉</h1>
+  <p class="meta">Aapne sabhi 100 levels clear kar liye.</p>
+  <div class="big" id="finalCoins">0</div>
+  <p class="meta">Total coins kamaye</p>
+  <button class="btn" id="restartBtn">Phir se khelo</button>
+</div>
+
+<script>
+  // [question, [4 options], index of correct option]
+  const QUESTIONS = [
+    // Easy (1-30)
+    ["Bharat ka rashtriya jaanwar kaun sa hai?", ["Sher", "Haathi", "Chita", "Bheriya"], 0],
+    ["Pani kis temperature par ubalta hai (sea level par)?", ["50°C", "100°C", "75°C", "120°C"], 1],
+    ["Duniya ka sabse bada mahadweep (continent) kaunsa hai?", ["Africa", "Europe", "Asia", "Antarctica"], 2],
+    ["Bharat ka rashtriya fal kaun sa hai?", ["Aam", "Kela", "Seb", "Santara"], 0],
+    ["Ek saal me kitne mahine hote hain?", ["10", "11", "12", "13"], 2],
+    ["Sabse chhota desh (area ke hisaab se) kaunsa hai?", ["Monaco", "Vatican City", "Malta", "San Marino"], 1],
+    ["Cricket me ek over me kitni balls hoti hain?", ["4", "5", "6", "8"], 2],
+    ["Rainbow ka pehla rang kaun sa hai?", ["Violet", "Red", "Green", "Blue"], 1],
+    ["Insaan ke dil me kitne chamber hote hain?", ["2", "3", "4", "5"], 2],
+    ["Taj Mahal kis shasak ne banwaya tha?", ["Akbar", "Shah Jahan", "Humayun", "Aurangzeb"], 1],
+    ["Hawa ka sabse bada hissa kaun si gas hai?", ["Oxygen", "Nitrogen", "CO2", "Hydrogen"], 1],
+    ["Chand ki roshni kahan se aati hai?", ["Chand khud chamakta hai", "Sooraj ki roshni ka reflection", "Taron ki roshni", "Bijli se"], 1],
+    ["Olympics kitne saal me hote hain?", ["2 saal", "4 saal", "5 saal", "3 saal"], 1],
+    ["Bharat ke rashtriya dhwaj me kitne rang hain?", ["2", "3", "4", "5"], 1],
+    ["Bharat ka sabse bada rajya (area me) kaunsa hai?", ["Uttar Pradesh", "Madhya Pradesh", "Rajasthan", "Maharashtra"], 2],
+    ["5G me 'G' ka matlab kya hai?", ["Generation", "Growth", "Global", "Great"], 0],
+    ["Insaan ka sabse bada organ kaun sa hai?", ["Liver", "Skin (tvacha)", "Heart", "Brain"], 1],
+    ["Bharat me Independence Day kis tareekh ko manaya jata hai?", ["26 January", "15 August", "2 October", "14 November"], 1],
+    ["Dwitiya Vishwa Yudh (WW2) kis saal khatam hua?", ["1943", "1944", "1945", "1946"], 2],
+    ["Kangaroo kis desh ka pratik (symbol) hai?", ["New Zealand", "Australia", "South Africa", "Canada"], 1],
+    ["Eiffel Tower kis shahar me hai?", ["London", "Rome", "Paris", "Berlin"], 2],
+    ["Bijli ki power ka SI unit kya hai?", ["Volt", "Ampere", "Watt", "Ohm"], 2],
+    ["Ek hafte me kitne din hote hain?", ["5", "6", "7", "8"], 2],
+    ["Mona Lisa painting kisne banayi?", ["Michelangelo", "Leonardo da Vinci", "Raphael", "Van Gogh"], 1],
+    ["Pani ka freezing point kya hai?", ["0°C", "10°C", "-10°C", "5°C"], 0],
+    ["Vitamin C sabse zyada kis fal me hota hai?", ["Aam", "Santra", "Kela", "Angoor"], 1],
+    ["Cricket World Cup 2011 kis desh ne jeeta?", ["Australia", "India", "Sri Lanka", "Pakistan"], 1],
+    ["Bharat ki pehli mahila Prime Minister kaun thi?", ["Indira Gandhi", "Pratibha Patil", "Sushma Swaraj", "Sarojini Naidu"], 0],
+    ["Paudhe ki jadein mukhya roop se kya karti hain?", ["Roshni lena", "Paani aur khanij sokhna", "Hawa lena", "Beej banana"], 1],
+
+    // Medium (31-60)
+    ["Roshni ki speed lagbhag kitni hai?", ["3,00,000 km/sec", "30,000 km/sec", "3,000 km/sec", "300 km/sec"], 0],
+    ["Duniya ki sabse unchi chotai kaun si hai?", ["K2", "Everest", "Kanchenjunga", "Makalu"], 1],
+    ["Ek adult insaan ke sharir me kitni haddiyan hoti hain?", ["206", "300", "150", "250"], 0],
+    ["Periodic table me 'O' kis element ka symbol hai?", ["Oxygen", "Osmium", "Gold", "Oganesson"], 0],
+    ["Bharat ki pehli bolti (sound) film kaun si thi?", ["Alam Ara", "Raja Harishchandra", "Mughal-e-Azam", "Sholay"], 0],
+    ["Pehla World War kis saal shuru hua?", ["1914", "1939", "1918", "1905"], 0],
+    ["Gujarat me sabse zyada population wala shahar kaunsa hai?", ["Surat", "Ahmedabad", "Vadodara", "Rajkot"], 1],
+    ["Champaran Satyagraha kis saal hua?", ["1917", "1920", "1930", "1942"], 0],
+    ["Bharat ka Samvidhan kis din lagu hua?", ["15 August 1947", "26 January 1950", "26 November 1949", "2 October 1950"], 1],
+    ["Python kis type ki programming language hai?", ["Compiled", "Interpreted", "Markup", "Assembly"], 1],
+    ["HTML ka full form kya hai?", ["Hyper Text Markup Language", "High Text Machine Language", "Hyper Tool Markup Language", "Home Text Language"], 0],
+    ["Sabse gehra samudri gadha (Mariana Trench) kis samudra me hai?", ["Atlantic", "Indian", "Pacific", "Arctic"], 2],
+    ["Nobel Prize ki shuruaat kis saal hui?", ["1901", "1950", "1880", "1920"], 0],
+    ["Blood me platelets ka mukhya kaam kya hai?", ["Oxygen le jana", "Khoon jamna (clotting)", "Infection se ladna", "Hormones banana"], 1],
+    ["Atom ke nucleus me kya hota hai?", ["Electron", "Proton aur neutron", "Sirf proton", "Photon"], 1],
+    ["Duniya me sabse zyada population wala desh kaunsa hai (2023 ke baad)?", ["India", "China", "USA", "Indonesia"], 0],
+    ["Ashok Chakra kis cheez ka pratik hai?", ["Dharma", "Shakti", "Vijay", "Shanti"], 0],
+    ["Newton ka pehla niyam kis cheez se related hai?", ["Jadatva (Inertia)", "Gurutvakarshan", "Prakash", "Garmi"], 0],
+    ["Ozone layer ko kaunsi gas sabse zyada nuksan pahunchati hai?", ["CFCs", "Oxygen", "Nitrogen", "Helium"], 0],
+    ["Akbar ke darbar ke 'Birbal' ka asli naam kya tha?", ["Tansen", "Mahesh Das", "Todar Mal", "Man Singh"], 1],
+    ["DNA ka full form kya hai?", ["Deoxyribonucleic Acid", "Dinitro Acid", "Deoxy Nucleic Atom", "Di Nucleic Acid"], 0],
+    ["Light year kis cheez ko napta hai?", ["Samay", "Doori", "Speed", "Vajan"], 1],
+    ["Duniya ka sabse bada desh (area ke hisaab se) kaunsa hai?", ["Russia", "China", "USA", "Canada"], 0],
+    ["Tennis me Grand Slam tournaments kitne hote hain?", ["3", "4", "5", "6"], 1],
+    ["1 kilometer me kitne meter hote hain?", ["100", "1000", "10", "10000"], 1],
+    ["Chandrayaan-3 kis desh ka mission tha?", ["Russia", "China", "India", "Japan"], 2],
+    ["Hydrogen ka atomic number kya hai?", ["1", "2", "3", "8"], 0],
+    ["Sooraj ki roshni ko dharti tak pahunchne me lagbhag kitna samay lagta hai?", ["8 minute", "1 ghanta", "1 second", "1 din"], 0],
+    ["Hindi Diwas kis din manaya jata hai?", ["14 September", "26 January", "15 August", "2 October"], 0],
+    ["Duniya me sabse zyada log kaunsi bhasha bolte hain (native speakers)?", ["English", "Mandarin Chinese", "Hindi", "Spanish"], 1],
+
+    // Hard (61-85)
+    ["Pluto ko dwarf planet kis saal declare kiya gaya?", ["2000", "2006", "1995", "2010"], 1],
+    ["Mount Everest ki height lagbhag kitni hai?", ["8,849 meter", "8,000 meter", "7,500 meter", "9,200 meter"], 0],
+    ["Marie Curie kis cheez par research ke liye famous hain?", ["Radioactivity", "Gravity", "Electricity", "Magnetism"], 0],
+    ["Cell ka 'power house' kise kehte hain?", ["Nucleus", "Mitochondria", "Ribosome", "Golgi body"], 1],
+    ["Srinivasa Ramanujan kis field ke mahaan ganitagya the?", ["Physics", "Number theory", "Chemistry", "Biology"], 1],
+    ["Bharat me pehli railway kis saal shuru hui?", ["1853", "1880", "1900", "1920"], 0],
+    ["Titanic jahaz kis saal dooba?", ["1905", "1912", "1920", "1898"], 1],
+    ["Morse code me 'SOS' kis liye use hota hai?", ["Emergency signal", "Naya grah", "Computer language", "Currency"], 0],
+    ["Turing Test kis field se related hai?", ["Biology", "Artificial Intelligence", "Chemistry", "Astronomy"], 1],
+    ["'Sapiens' kitab ke lekhak kaun hain?", ["Yuval Noah Harari", "Jared Diamond", "Stephen Hawking", "Carl Sagan"], 0],
+    ["Operation Flood kis cheez se judi hai?", ["Doodh (Milk)", "Khet", "Bijli", "Railway"], 0],
+    ["Brahmand me sabse zyada pradhi (abundant) element kaun sa hai?", ["Oxygen", "Hydrogen", "Helium", "Carbon"], 1],
+    ["Shatranj (chess) ka janm kis desh me mana jata hai?", ["China", "India", "Egypt", "Persia"], 1],
+    ["Laughing gas ka rasayanik naam kya hai?", ["Nitrous oxide", "Carbon monoxide", "Methane", "Ammonia"], 0],
+    ["Duniya ka sabse bada phool (Rafflesia) kis desh me milta hai?", ["Indonesia", "Brazil", "India", "Kenya"], 0],
+    ["'Gitanjali' kavya-sangrah kisne likha?", ["Rabindranath Tagore", "Premchand", "Bankim Chandra", "Sarojini Naidu"], 0],
+    ["Newton ke kitne gati ke niyam (laws of motion) hain?", ["2", "3", "4", "5"], 1],
+    ["Jupiter ka sabse bada chaand kaun sa hai?", ["Io", "Europa", "Ganymede", "Callisto"], 2],
+    ["Saturn ke rings kis cheez se bane hain?", ["Gas", "Barf aur chattanen", "Lava", "Dhatu"], 1],
+    ["Pani ka density sabse zyada kis temperature par hoti hai?", ["0°C", "4°C", "100°C", "25°C"], 1],
+    ["Sarnath ke Ashok Stambh par kitne sher bane hain?", ["2", "3", "4", "5"], 2],
+    ["Google lagbhag kis saal shuru hua?", ["1995", "1998", "2001", "2004"], 1],
+    ["Bharat ka pehla satellite kaun sa tha?", ["Aryabhata", "Bhaskara", "Rohini", "INSAT"], 0],
+    ["Africa mahadweep me kitne desh hain (approx)?", ["54", "40", "30", "60"], 0],
+    ["Prithvi ki umar lagbhag kitni hai?", ["4.5 arab saal", "4.5 lakh saal", "45,000 saal", "450 million saal"], 0],
+
+    // Expert (86-100)
+    ["Riemann Hypothesis kis field ka problem hai?", ["Number theory", "Geometry", "Statistics", "Topology"], 0],
+    ["Ek mole me lagbhag kitne particles hote hain?", ["6.022 x 10^23", "3.14 x 10^8", "9.8", "1.6 x 10^19"], 0],
+    ["Chandragupta Maurya ke guru kaun the?", ["Chanakya", "Bhadrabahu", "Ashok", "Bindusara"], 0],
+    ["Sabse kathor (hard) natural material kaun sa hai?", ["Gold", "Diamond", "Iron", "Quartz"], 1],
+    ["Heisenberg Uncertainty Principle kis field se hai?", ["Quantum mechanics", "Thermodynamics", "Relativity", "Optics"], 0],
+    ["Aryabhata ne kis vishay par bahut kaam kiya?", ["Khagol aur ganit", "Chikitsa", "Sangeet", "Kheti"], 0],
+    ["Fermat's Last Theorem ko kisne prove kiya?", ["Andrew Wiles", "Euler", "Gauss", "Newton"], 0],
+    ["Enigma machine ka istemaal kis desh ne WW2 me kiya?", ["Germany", "Japan", "Italy", "Russia"], 0],
+    ["Schrödinger's Cat kis concept ka example hai?", ["Superposition", "Gravity", "Evolution", "Magnetism"], 0],
+    ["Penicillin ki khoj kisne ki?", ["Alexander Fleming", "Louis Pasteur", "Joseph Lister", "Robert Koch"], 0],
+    ["Sabse electronegative element kaun sa hai?", ["Oxygen", "Fluorine", "Chlorine", "Nitrogen"], 1],
+    ["Sabse purani Indian script kaun si mani jaati hai?", ["Brahmi", "Devanagari", "Kharosthi", "Gurmukhi"], 0],
+    ["Sooraj ki surface temperature lagbhag kitni hai?", ["5,500°C", "15 million°C", "100°C", "50,000°C"], 0],
+    ["Black hole ki boundary ko kya kehte hain?", ["Event horizon", "Photosphere", "Corona", "Nebula"], 0],
+    ["Raman Effect ki khoj kisne ki?", ["C.V. Raman", "Homi Bhabha", "S. Chandrasekhar", "J.C. Bose"], 0]
+  ];
+
+  const TIERS = [
+    { name: "Easy", from: 1, color: "#16a34a" },
+    { name: "Medium", from: 31, color: "#2563eb" },
+    { name: "Hard", from: 61, color: "#dc2626" },
+    { name: "Expert", from: 86, color: "#7c3aed" }
+  ];
+  const COINS_PER_CORRECT = 10;
+  const STREAK_BONUS = 5;
+  const HINT_COST = 20;
+
+  let level = 0;          // 0-based index into QUESTIONS
+  let coins = 0;
+  let streak = 0;
+  let answered = false;
+  let hintUsed = false;
+
+  const $ = id => document.getElementById(id);
+
+  function tierFor(lvl) {
+    let t = TIERS[0];
+    for (const x of TIERS) if (lvl >= x.from) t = x;
+    return t;
+  }
+
+  function showLevel() {
+    answered = false;
+    hintUsed = false;
+    const [q, opts] = QUESTIONS[level];
+    const t = tierFor(level + 1);
+    $("levelNum").textContent = level + 1;
+    $("tier").textContent = t.name;
+    $("tier").style.background = t.color;
+    $("barFill").style.width = (level / QUESTIONS.length * 100) + "%";
+    $("question").textContent = q;
+    $("coins").textContent = coins;
+    $("hintBtn").disabled = false;
+    $("nextBtn").classList.add("hidden");
+    $("msg").textContent = "";
+
+    const box = $("options");
+    box.innerHTML = "";
+    opts.forEach((text, i) => {
+      const b = document.createElement("button");
+      b.className = "option";
+      b.textContent = text;
+      b.onclick = () => choose(i, b);
+      box.appendChild(b);
+    });
+  }
+
+  function choose(i, btn) {
+    if (answered) return;
+    const correct = QUESTIONS[level][2];
+    const buttons = document.querySelectorAll("#options .option");
+
+    if (i === correct) {
+      answered = true;
+      btn.classList.add("correct");
+      buttons.forEach(b => b.disabled = true);
+      streak++;
+      coins += COINS_PER_CORRECT;
+      let msg = "Sahi! +" + COINS_PER_CORRECT + " coins";
+      if (streak % 3 === 0) {
+        coins += STREAK_BONUS;
+        msg += " | Streak bonus +" + STREAK_BONUS + " 🔥";
+      }
+      $("msg").textContent = msg;
+      $("coins").textContent = coins;
+      $("hintBtn").disabled = true;
+      $("nextBtn").textContent = level + 1 < QUESTIONS.length ? "Agla level" : "Result dekho";
+      $("nextBtn").classList.remove("hidden");
+    } else {
+      // Wrong: lock this option, let the player try again
+      btn.classList.add("wrong");
+      btn.disabled = true;
+      streak = 0;
+      $("msg").textContent = "Galat! Dobara try karo.";
+    }
+  }
+
+  $("hintBtn").onclick = () => {
+    if (answered || hintUsed) return;
+    if (coins < HINT_COST) {
+      $("msg").textContent = "Hint ke liye " + HINT_COST + " coins chahiye!";
+      return;
+    }
+    const correct = QUESTIONS[level][2];
+    const buttons = Array.from(document.querySelectorAll("#options .option"));
+    const candidates = buttons
+      .map((b, i) => i)
+      .filter(i => i !== correct && !buttons[i].disabled);
+    if (candidates.length === 0) return;
+    const pick = candidates[Math.floor(Math.random() * candidates.length)];
+    buttons[pick].disabled = true;
+    buttons[pick].style.opacity = "0.3";
+    coins -= HINT_COST;
+    hintUsed = true;
+    $("hintBtn").disabled = true;
+    $("coins").textContent = coins;
+    $("msg").textContent = "Hint: ek galat option hata diya.";
+  };
+
+  $("nextBtn").onclick = () => {
+    level++;
+    if (level < QUESTIONS.length) {
+      showLevel();
+    } else {
+      $("quizScreen").classList.add("hidden");
+      $("endScreen").classList.remove("hidden");
+      $("finalCoins").textContent = coins;
+    }
+  };
+
+  $("startBtn").onclick = () => {
+    $("startScreen").classList.add("hidden");
+    $("quizScreen").classList.remove("hidden");
+    showLevel();
+  };
+
+  $("restartBtn").onclick = () => {
+    level = 0;
+    coins = 0;
+    streak = 0;
+    $("endScreen").classList.add("hidden");
+    $("quizScreen").classList.remove("hidden");
+    showLevel();
+  };
+</script>
+</body>
+</html>
